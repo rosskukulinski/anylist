@@ -1,6 +1,6 @@
 const assert = require('node:assert/strict');
 const {test} = require('node:test');
-const {LIST_ID, USER_ID, setup, summarize} = require('./helpers');
+const {LIST_ID, USER_ID, setup, summarize} = require('./list-helpers');
 
 test('README flow: save() sends only the edited fields, and only once', async () => {
 	const {any, list, requests} = setup();

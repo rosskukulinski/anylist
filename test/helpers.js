@@ -1,62 +1,107 @@
-const assert = require('node:assert/strict');
+const fs = require('fs');
+const http = require('http');
+const os = require('os');
+const path = require('path');
+const {Buffer} = require('buffer');
 const AnyList = require('../lib');
-const List = require('../lib/list');
 
-const LIST_ID = 'L1';
-const USER_ID = 'U1';
+const EMAIL = 'test@example.com';
+const PASSWORD = 'correct horse battery staple';
 
 /**
- * Build an offline AnyList client. `requests` collects every
- * `client.post` call with its operations decoded from the wire format.
- * Replace `any.client.respond` to delay or reject responses.
+ * Silence the library's logging for one test. The mocks are restored
+ * automatically, and are returned so that calls can be inspected.
  */
-function setup() {
-	const any = new AnyList({email: 'test@example.com', password: 'password', credentialsFile: null});
+function muteConsole(t) {
+	return {
+		info: t.mock.method(console, 'info', () => {}),
+		error: t.mock.method(console, 'error', () => {}),
+	};
+}
+
+/**
+ * Create a temp directory that is removed after the test.
+ */
+function createTemporaryDirectory(t) {
+	const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'anylist-test-'));
+	t.after(() => fs.rmSync(directory, {recursive: true, force: true}));
+	return directory;
+}
+
+/**
+ * Create a client whose requests all go to `prefixUrl`.
+ * Credentials are not persisted unless a file is given, so that tests never
+ * fall back to ~/.anylist_credentials.
+ */
+function createClient({prefixUrl, password = PASSWORD, credentialsFile = null}) {
+	const any = new AnyList({email: EMAIL, password, credentialsFile});
+	any.authClient = any.authClient.extend({prefixUrl});
+	any.client = any.client.extend({prefixUrl});
+	return any;
+}
+
+/**
+ * Start a local server. `routes` maps a path to a handler that receives
+ * the recorded request and returns `{status, json}`.
+ */
+async function startServer(t, routes) {
 	const requests = [];
 
-	any.uid = USER_ID;
-	any.client = {
-		async respond() {},
-		async post(path, {body}) {
-			const operations = decodeOperations(any.protobuf, body);
-			for (const op of operations) {
-				assert.ok(op.handlerId, 'Every operation needs a handlerId');
-			}
+	const server = http.createServer((request, response) => {
+		const chunks = [];
+		request.on('data', chunk => chunks.push(chunk));
+		request.on('end', () => {
+			const recorded = {
+				path: request.url,
+				headers: request.headers,
+				body: Buffer.concat(chunks).toString(),
+			};
+			requests.push(recorded);
 
-			requests.push({path, operations});
-			await this.respond();
-		},
-	};
+			const route = routes[request.url];
+			const {status = 200, json = {}} = route ? route(recorded) : {status: 404};
+			response.writeHead(status, {'content-type': 'application/json'});
+			response.end(JSON.stringify(json));
+		});
+	});
 
-	const list = new List({identifier: LIST_ID, name: 'Walmart', items: []}, any);
-
-	return {any, list, requests};
-}
-
-function decodeOperations(protobuf, form) {
-	const body = form.getBuffer();
-	const start = body.indexOf('\r\n\r\n') + 4;
-	const end = body.lastIndexOf(`\r\n--${form.getBoundary()}--`);
-
-	return protobuf.PBListOperationList.decode(body.subarray(start, end)).operations.map(op => ({
-		operationId: op.metadata.operationId,
-		handlerId: op.metadata.handlerId,
-		userId: op.metadata.userId,
-		listId: op.listId,
-		listItemId: op.listItemId,
-		updatedValue: op.updatedValue,
-		listItem: op.listItem,
+	await new Promise(resolve => {
+		server.listen(0, '127.0.0.1', resolve);
+	});
+	t.after(() => new Promise(resolve => {
+		server.close(resolve);
+		server.closeAllConnections();
 	}));
+
+	return {
+		prefixUrl: `http://127.0.0.1:${server.address().port}`,
+		requests,
+		paths: () => requests.map(request => request.path),
+	};
 }
 
-/** Reduce operations to `[handlerId, updatedValue]` pairs. */
-function summarize(request) {
-	return request.operations.map(op => [op.handlerId, op.updatedValue]);
+/**
+ * Get a local URL that refuses connections, by closing a server that
+ * was just listening on it.
+ */
+async function getUnreachableUrl() {
+	const server = http.createServer();
+	await new Promise(resolve => {
+		server.listen(0, '127.0.0.1', resolve);
+	});
+	const {port} = server.address();
+	await new Promise(resolve => {
+		server.close(resolve);
+	});
+	return `http://127.0.0.1:${port}`;
 }
 
 module.exports = {
-	LIST_ID,
-	USER_ID,
-	setup,
-	summarize,
+	EMAIL,
+	PASSWORD,
+	muteConsole,
+	createTemporaryDirectory,
+	createClient,
+	startServer,
+	getUnreachableUrl,
 };

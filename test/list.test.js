@@ -1,6 +1,6 @@
 const assert = require('node:assert/strict');
 const {test} = require('node:test');
-const {LIST_ID, USER_ID, setup} = require('./helpers');
+const {LIST_ID, USER_ID, setup} = require('./list-helpers');
 
 const VARIANTS = [
 	{
