@@ -16,9 +16,10 @@
   "license": "MIT",
   "author": "Max Isom <hi@maxisom.me> (https://maxisom.me/)",
   "scripts": {
-    "lint": "xo",
-    "test:unit": "node --test test/*.test.js",
     "test": "npm run lint && npm run test:unit",
+    "test:unit": "node --test \"test/**/*.test.js\"",
+    "coverage": "node --test --experimental-test-coverage --test-coverage-include=\"lib/**\" \"test/**/*.test.js\"",
+    "lint": "xo",
     "lint-fix": "xo --fix",
     "document": "documentation build lib/index.js -f html -o docs"
   },
@@ -39,7 +40,7 @@
   },
   "husky": {
     "hooks": {
-      "pre-commit": "yarn test && yarn run document"
+      "pre-commit": "npm test && npm run document"
     }
   },
   "xo": {
