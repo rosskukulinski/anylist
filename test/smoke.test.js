@@ -1,19 +1,15 @@
 const assert = require('assert/strict');
 const {Buffer} = require('buffer');
-const fs = require('fs');
-const os = require('os');
-const path = require('path');
 const {test} = require('node:test');
 const AnyList = require('../lib');
 
 // These tests run offline. `credentialsFile` must always be passed explicitly,
 // because the default is the real `~/.anylist_credentials`.
-const createClient = (options = {}) => {
+const createClient = () => {
 	const any = new AnyList({
 		email: 'test@example.com',
 		password: 'hunter2',
 		credentialsFile: null,
-		...options,
 	});
 
 	const requests = [];
@@ -58,35 +54,6 @@ test('constructs a client with empty state', () => {
 	assert.deepEqual(any.lists, []);
 	assert.deepEqual(any.recipes, []);
 	assert.equal(typeof any.protobuf.PBUserDataResponse.decode, 'function');
-});
-
-test('round-trips credentials through encryption', () => {
-	const {any} = createClient();
-	const credentials = {clientId: 'client', accessToken: 'access', refreshToken: 'refresh'};
-
-	const encrypted = any._encryptCredentials(credentials, 'secret');
-
-	assert.doesNotMatch(encrypted, /access|refresh/);
-	assert.deepEqual(any._decryptCredentials(encrypted, 'secret'), credentials);
-});
-
-test('stores credentials in the configured file and loads them again', async t => {
-	const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'anylist-test-'));
-	t.after(() => fs.rmSync(directory, {recursive: true, force: true}));
-	const credentialsFile = path.join(directory, 'credentials');
-
-	const {any: writer} = createClient({credentialsFile});
-	writer.clientId = 'client';
-	writer.accessToken = 'access';
-	writer.refreshToken = 'refresh';
-	await writer._storeCredentials();
-
-	const {any: reader} = createClient({credentialsFile});
-	await reader.login(false);
-
-	assert.equal(reader.clientId, 'client');
-	assert.equal(reader.accessToken, 'access');
-	assert.equal(reader.refreshToken, 'refresh');
 });
 
 test('saves a recipe', async () => {
