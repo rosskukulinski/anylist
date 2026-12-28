@@ -21,7 +21,8 @@
     "coverage": "node --test --experimental-test-coverage --test-coverage-include=\"lib/**\" \"test/**/*.test.js\"",
     "lint": "xo",
     "lint-fix": "xo --fix",
-    "document": "documentation build lib/index.js -f html -o docs"
+    "document": "documentation build lib/index.js -f html -o docs",
+    "version": "npm run document && git add docs"
   },
   "dependencies": {
     "form-data": "^3.0.0",
@@ -40,7 +41,7 @@
   },
   "husky": {
     "hooks": {
-      "pre-commit": "npm test && npm run document"
+      "pre-commit": "npm test"
     }
   },
   "xo": {
