@@ -2,7 +2,7 @@ const assert = require('node:assert/strict');
 const {test} = require('node:test');
 const {LIST_ID, USER_ID, setup, summarize} = require('./list-helpers');
 
-test('README flow: save() sends only the edited fields, and only once', async () => {
+test('README flow: add, edit, save and remove an item', async () => {
 	const {any, list, requests} = setup();
 
 	const chips = await list.addItem(any.createItem({name: 'Chips'}));
@@ -19,6 +19,11 @@ test('README flow: save() sends only the edited fields, and only once', async ()
 
 	await chips.save();
 	assert.equal(requests.length, 2);
+
+	await list.removeItem(chips);
+	assert.equal(requests.length, 3);
+	assert.deepEqual(summarize(requests[2]), [['remove-shopping-list-item', null]]);
+	assert.deepEqual(list.items, []);
 });
 
 test('save() makes no request for an item without edits', async () => {

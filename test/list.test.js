@@ -63,7 +63,34 @@ for (const {isFavorite, path, addHandler, removeHandler} of VARIANTS) {
 
 		assert.deepEqual(list.items, [salsa]);
 	});
+
+	test(`addItem() and removeItem() send the quantity (isFavorite=${isFavorite})`, async () => {
+		const {any, list, requests} = setup();
+		const chips = await list.addItem(any.createItem({name: 'Chips', quantity: '2 bags'}), isFavorite);
+
+		await list.removeItem(chips, isFavorite);
+
+		assert.deepEqual(requests.map(request => request.operations[0].handlerId), [addHandler, removeHandler]);
+		for (const {operations: [{listItem}]} of requests) {
+			assert.equal(listItem.quantityPb.amount, '2 bags');
+		}
+
+		assert.deepEqual(list.items, []);
+	});
 }
+
+test('addItem() sends numeric quantities as strings, and leaves out empty ones', async () => {
+	const {any, list, requests} = setup();
+
+	for (const quantity of [2, 0, undefined, null, '']) {
+		await list.addItem(any.createItem({name: 'Chips', quantity})); // eslint-disable-line no-await-in-loop
+	}
+
+	assert.deepEqual(
+		requests.map(({operations: [{listItem}]}) => listItem.quantityPb && listItem.quantityPb.amount),
+		['2', '0', null, null, null],
+	);
+});
 
 test('uncheckAll() sends a single list-level operation', async () => {
 	const {list, requests} = setup();
