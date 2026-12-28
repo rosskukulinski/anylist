@@ -120,3 +120,5 @@ By default, the client ID and authentications tokens are encrypted with AES-256 
 ### 📖 Docs
 
 [Documentation](https://codetheweb.github.io/anylist/)
+
+The pages in `docs/` are generated from the JSDoc comments in `lib/`. They're rebuilt as part of a release: `npm version <patch|minor|major>` regenerates them and includes them in the version commit. Run `npm run document` to rebuild them by hand.
